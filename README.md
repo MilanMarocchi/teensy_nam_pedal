@@ -1,120 +1,146 @@
-# Teensy 4.1 NAM A2-Lite Amp Modeller
+# Teensy 4.1 NAM A2-Nano Amp Modeller
 
-Firmware and browser GUI for a Teensy 4.1 with a Blackaddr/TGA Pro-style SGTL5000 guitar audio board.
+Firmware and a browser editor for a Teensy 4.1 running lightweight Neural Amp Modeler captures on a Blackaddr/TGA Pro MKII-style WM8731 audio board.
 
-The firmware uses the Teensy Audio Library for I2S audio and includes the official TONE3000 embedded NAM reference in `external/nam-pedal`.
+This repo currently targets a practical pedal build rather than a generic NAM host. The firmware uses the Teensy Audio Library and BALibrary for the Blackaddr codec/control hardware, then runs an embedded A2-nano `WaveNet` engine extracted from TONE3000's `nam-pedal` reference.
 
-Current default build is a stable GUI-controlled passthrough/preamp shell with drive, output, gate, low cut, presence, bypass, and serial/Web Serial control. The upstream NAM A2-lite loader and converter are fetched and wired as source material, but the full firmware NAM engine is disabled by default because the upstream C++ exception-heavy loader currently exceeds Teensy/PlatformIO linker constraints without a no-exceptions embedded port.
+## Current State
 
-## Hardware Assumptions
+- Working real-time audio path on Teensy 4.1.
+- Embedded NAM slots:
+  - `fender_deluxe_klon`
+  - `rectifier_red_ts9`
+- USB serial protocol for the browser GUI and tests.
+- Browser GUI in `gui/index.html` using Web Serial.
+- Three hardware pots mapped to gain, tone, and output.
+- Two hardware switches mapped to previous/next amp.
+- SD loading support for raw A2-nano `.a2n` weight files.
+
+The firmware is intentionally limited to the small 1,871-weight A2-nano `WaveNet` format used by the current embedded engine. Full `.nam` and `.namb` files are not loaded directly on the pedal yet.
+
+## Hardware
 
 - Teensy 4.1.
-- Blackaddr Audio guitar board using the Teensy Audio Library SGTL5000/I2S path.
-- Guitar is connected to the board input. Output goes to amp, audio interface, headphones amp, or FRFR.
-- SD card is FAT32 formatted and inserted in the Teensy 4.1 SD slot.
+- Blackaddr/TGA Pro MKII-style audio board with WM8731 codec.
+- Blackaddr expansion controls: 3 pots, 2 switches, 2 LEDs.
+- Guitar into the board audio input.
+- Board audio output into an audio interface, amp input, powered speaker, or headphones amp.
 
-## Build Firmware
+See [Hardware Notes](docs/HARDWARE.md) for jack routing, power notes, and control mapping.
+
+## Quick Start
+
+Install PlatformIO, clone with submodules, then build the NAM firmware:
 
 ```sh
-pio run
-pio run -t upload
+git clone --recurse-submodules <your-repo-url>
+cd amp_modeller
+pio run -e teensy41_nam
+pio run -e teensy41_nam -t upload
 pio device monitor -b 115200
 ```
 
-## Hardware Audio Test
+Expected serial state after boot:
 
-Build the native hardware test:
+```text
+STATE ... bypass=0 model=1 modelIndex=0 modelName=fender_deluxe_klon ... cpu=38...
+```
+
+If `model=1` and `bypass=0`, NAM is active. If the sound is too dirty, turn down pot 1/gain. If it is too quiet, turn up pot 3/output.
+
+## Controls
+
+Hardware controls:
+
+- Pot 1: gain/drive, `0.35` to `3.00`.
+- Pot 2: tone/presence, `-0.65` to `+0.65`.
+- Pot 3: output level, `0.20` to `1.50`.
+- Switch 1: previous embedded amp.
+- Switch 2: next embedded amp.
+- LED 1/2: embedded amp slot indicator.
+
+Serial/Web GUI commands:
+
+```text
+SET drive 0.700
+SET output 0.850
+SET bypass 0
+SET test 1
+CHAIN lowcut drive amp output
+MODEL fender
+MODEL rectifier
+MODEL next
+MODEL prev
+LOAD /model.a2n
+GET
+```
+
+## Browser GUI
+
+Open [gui/index.html](gui/index.html) in Chrome or Edge and click `Connect`.
+
+The GUI talks to the Teensy over Web Serial. It can edit drive, output, gate, low cut, presence, chain order, bypass, test tone, and model reload commands.
+
+## Models
+
+The currently embedded model headers are generated from TONE3000 A2 captures:
+
+- Fender Deluxe/Klon A2-nano weights in `src/fender_deluxe_weights.h`.
+- Rectifier Red + TS9 A2-nano weights in `src/rectifier_red_ts9_weights.h`.
+
+Small raw SD-card weight files are also included:
+
+- `models/fender_deluxe_klon.a2n`
+- `models/rectifier_red_ts9.a2n`
+
+See [Model Notes](docs/MODELS.md) for the supported format and how custom files should be prepared.
+
+## Tests
+
+Build the native serial/audio test:
 
 ```sh
 ./tools/build_hw_tests.sh
 ```
 
-Run the serial/DSP meter test against the connected Teensy:
+Run against a connected Teensy:
 
 ```sh
 build/tests/hw_audio_test --serial /dev/cu.usbmodemXXXX
 ```
 
-This test sends `GET`, applies the default FX chain, enables the firmware test tone, and passes only if the Teensy reports a nonzero output meter. It proves the USB control path and firmware DSP path are alive. It does not prove that the analog jack or interface routing is correct.
-
-To also capture audio from the interface, connect the pedal `Audio Output` to your interface input, make that input available to macOS/ffmpeg, then run:
+Run the GUI smoke test:
 
 ```sh
-ffmpeg -f avfoundation -list_devices true -i ""
-AUDIO_DEVICE_INDEX=":5" AUDIO_CHANNEL=c0 ./tools/capture_audio_test.sh
+./tools/test_gui.sh
 ```
 
-Change `AUDIO_DEVICE_INDEX` to the ffmpeg audio device shown for your interface. For multi-input interfaces, change `AUDIO_CHANNEL` to the input channel ffmpeg exposes for the jack you are using, for example `c0`, `c1`, or `c2`. The capture test records the firmware 440 Hz test tone and fails if the WAV is too quiet or does not look like the expected tone.
+For interface audio capture testing, see [Development Notes](docs/DEVELOPMENT.md).
 
-## Prepare A2-Lite Model
+## Publishing
 
-A2 models are distributed as `.nam`. Embedded use should convert them to `.namb`.
+Before making the repository public, read [GitHub Publishing Notes](docs/GITHUB.md). The key points are to push submodule metadata, choose a license, and mention that full `.nam` model containers are intentionally ignored.
 
-```sh
-./tools/build_nam_tools.sh
-external/nam-pedal/nam-binary-loader/build/nam2namb path/to/model.nam models/model.namb
-```
+## Repository Layout
 
-Copy `models/model.namb` to the SD card root as `model.namb` once the firmware NAM engine is enabled.
+- `src/`: Teensy firmware.
+- `gui/`: browser editor.
+- `models/`: small SD-ready raw A2-nano model files.
+- `tests/`: GUI and hardware test programs.
+- `tools/`: local helper scripts.
+- `external/BALibrary`: Blackaddr hardware support submodule.
+- `external/nam-pedal`: TONE3000 embedded NAM reference submodule.
 
-Use A2-Lite capable models from TONE3000. Current NAM A2 guidance says a single A2 model can run as A2-Full or A2-Lite, and embedded products should use the `.namb` binary format.
+## Known Limits
 
-## GUI
-
-Open `gui/index.html` in Chrome or Edge and click `Connect`. It uses Web Serial over the Teensy's USB serial port.
-
-Controls:
-
-- Bypass
-- Input drive
-- Output level
-- Gate threshold
-- Low cut
-- Presence
-- Cab IR blend placeholder
-- Model reload
-
-Hardware controls on the Blackaddr expansion:
-
-- Pot 1: gain/drive, mapped from 0.35 to 3.00 so the Fender/Klon slot can clean up
-- Pot 2: tone/presence
-- Pot 3: output level, mapped from 0.20 to 1.50 for enough level from lower-output amp captures
-- Switch 1: previous amp model
-- Switch 2: next amp model
-- LED 1/2: current embedded amp slot indicator
-
-The current default firmware implements gain, output, low cut, presence, gate, bypass, and model reload command handling. Cab IR blend is in the protocol and GUI as a placeholder for the next DSP block.
-
-## NAM Engine Status
-
-`external/nam-pedal` is fetched and `src/nam_external.cpp` contains the first Teensy aggregate integration attempt. The default PlatformIO environment excludes it with `NAM_ENGINE_DISABLED` so the hardware shell builds and runs now. Re-enabling it needs a no-exceptions `.namb` loader/factory or a Teensy linker strategy that supports the upstream C++ exception runtime without pulling libstdc++ locale/iostream machinery into invalid ARM unwind placements.
-
-## Serial Protocol
-
-The GUI sends one-line commands:
-
-```text
-SET drive 1.250
-SET output 0.800
-SET bypass 0
-SET test 1
-CHAIN gate lowcut drive amp cab presence output
-MODEL fender
-MODEL rectifier
-MODEL next
-MODEL prev
-LOAD
-GET
-```
-
-The firmware prints state as JSON-like lines:
-
-```text
-STATE drive=1.000 output=0.800 gate=-70.0 lowcut=80.0 presence=0.00 cab=0.00 bypass=0 model=1 cpu=42.1 max=55.3
-```
+- Only the 1,871-weight A2-nano `WaveNet` layout is supported by the embedded C engine.
+- Full `.nam` JSON containers are not parsed on-device.
+- `.namb` loading is not wired into the real-time firmware yet.
+- Cab/IR is currently a simple placeholder filter/blend, not a full convolution IR loader.
+- The Fender slot is a Fender Deluxe/Klon capture, not a pristine clean Deluxe Reverb capture.
 
 ## References
 
-- TONE3000 A2 guide: https://www.tone3000.com/guides/nam-a2-the-complete-guide
-- Embedded reference: https://github.com/tone-3000/nam-pedal
-- `.namb` loader: https://github.com/tone-3000/nam-binary-loader
+- TONE3000 NAM pedal reference: https://github.com/tone-3000/nam-pedal
+- Blackaddr BALibrary: https://github.com/Blackaddr/BALibrary
+- PlatformIO Teensy docs: https://docs.platformio.org/page/boards/teensy/teensy41.html
