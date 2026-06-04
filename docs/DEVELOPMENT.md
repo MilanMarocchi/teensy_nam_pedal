@@ -75,3 +75,7 @@ Submodules:
 - `external/nam-pedal`
 
 `external/nam-pedal` may contain its own nested `nam-binary-loader` checkout locally. The root repo ignores untracked nested submodule noise for that path.
+
+## License
+
+Original project code and documentation are MIT licensed. Submodules and model assets retain their own upstream licenses and terms.

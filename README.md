@@ -4,6 +4,8 @@ Firmware and a browser editor for a Teensy 4.1 running lightweight Neural Amp Mo
 
 This repo currently targets a practical pedal build rather than a generic NAM host. The firmware uses the Teensy Audio Library and BALibrary for the Blackaddr codec/control hardware, then runs an embedded A2-nano `WaveNet` engine extracted from TONE3000's `nam-pedal` reference.
 
+This project's original code and documentation are released under the MIT License. Third-party submodules and generated/derived model assets keep their own upstream licenses and terms.
+
 ## Current State
 
 - Working real-time audio path on Teensy 4.1.
@@ -119,7 +121,18 @@ For interface audio capture testing, see [Development Notes](docs/DEVELOPMENT.md
 
 ## Publishing
 
-Before making the repository public, read [GitHub Publishing Notes](docs/GITHUB.md). The key points are to push submodule metadata, choose a license, and mention that full `.nam` model containers are intentionally ignored.
+Before making the repository public, read [GitHub Publishing Notes](docs/GITHUB.md). The key points are to push submodule metadata, keep the MIT license file, and mention that full `.nam` model containers are intentionally ignored.
+
+## License
+
+This repository's original code and documentation are licensed under the [MIT License](LICENSE).
+
+Third-party code is kept in Git submodules and remains under its own license:
+
+- `external/BALibrary`
+- `external/nam-pedal`
+
+Model captures and generated model-weight assets may have their own source terms. Check the source model page before redistributing additional models.
 
 ## Repository Layout
 

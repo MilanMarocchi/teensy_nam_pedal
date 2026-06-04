@@ -60,3 +60,7 @@ To add another amp today, extract the 1,871-weight A2-nano `WaveNet` submodel an
 ## Current Tone Caveat
 
 The Fender slot is a Fender Deluxe/Klon capture. It can be cleaner at lower drive settings, but it is not a pristine clean Deluxe Reverb model. A better clean slot should use a compatible clean A2-nano capture.
+
+## License Notes
+
+The firmware code in this repository is MIT licensed. Model captures and generated model-weight assets may have their own source terms. Check the source page for any additional model before committing or redistributing it.

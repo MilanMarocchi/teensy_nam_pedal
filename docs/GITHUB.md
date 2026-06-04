@@ -51,6 +51,13 @@ models/rectifier_red_ts9.a2n
 
 ## License
 
-Choose a project license before making the repository public. The firmware depends on third-party projects with their own licenses, including BALibrary and TONE3000 `nam-pedal`; check those licenses before deciding how to publish derived firmware.
+This repository's original code and documentation are licensed under MIT. Keep the root `LICENSE` file when publishing.
 
-Until a license file is added, GitHub will treat this repository as all rights reserved by default.
+Third-party projects keep their own licenses:
+
+- `external/BALibrary`
+- `external/nam-pedal`
+- `external/nam-pedal/NeuralAmpModelerCore`
+- `external/nam-pedal/nam-binary-loader`
+
+Model captures and generated model-weight assets may have separate source terms. Do not assume every `.nam`, `.namb`, or generated weight file can be redistributed just because this repository's original code is MIT.
