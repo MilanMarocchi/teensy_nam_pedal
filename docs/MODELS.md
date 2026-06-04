@@ -63,4 +63,4 @@ The Fender slot is a Fender Deluxe/Klon capture. It can be cleaner at lower driv
 
 ## License Notes
 
-The firmware code in this repository is MIT licensed. Model captures and generated model-weight assets may have their own source terms. Check the source page for any additional model before committing or redistributing it.
+The combined firmware source is GPL-3.0-or-later. Model captures and generated model-weight assets may have their own source terms. Check the source page for any additional model before committing or redistributing it.

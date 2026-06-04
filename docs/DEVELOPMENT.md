@@ -78,4 +78,4 @@ Submodules:
 
 ## License
 
-Original project code and documentation are MIT licensed. Submodules and model assets retain their own upstream licenses and terms.
+The combined firmware source is GPL-3.0-or-later. Submodules and model assets retain their own upstream licenses and terms. See `THIRD_PARTY_LICENSES.md`.

@@ -51,7 +51,7 @@ models/rectifier_red_ts9.a2n
 
 ## License
 
-This repository's original code and documentation are licensed under MIT. Keep the root `LICENSE` file when publishing.
+This repository uses GPL-3.0-or-later for the combined firmware source. Keep the root `LICENSE` file and `THIRD_PARTY_LICENSES.md` when publishing.
 
 Third-party projects keep their own licenses:
 
@@ -60,4 +60,6 @@ Third-party projects keep their own licenses:
 - `external/nam-pedal/NeuralAmpModelerCore`
 - `external/nam-pedal/nam-binary-loader`
 
-Model captures and generated model-weight assets may have separate source terms. Do not assume every `.nam`, `.namb`, or generated weight file can be redistributed just because this repository's original code is MIT.
+BALibrary's root license file in this checkout is LGPL-2.1, while many BALibrary source headers contain GPL v3-or-later notices. This is why the combined firmware is published under GPL-3.0-or-later rather than MIT.
+
+Model captures and generated model-weight assets may have separate source terms. Do not assume every `.nam`, `.namb`, or generated weight file can be redistributed just because this repository's source code is available.
