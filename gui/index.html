@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teensy NAM A2-Lite</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101210;
+      --panel: #191d1a;
+      --panel2: #222720;
+      --text: #f1f3ed;
+      --muted: #aeb6aa;
+      --accent: #f2c14e;
+      --line: #343a32;
+      --danger: #f26d5b;
+      --ok: #77c66e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    main {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 290px 1fr;
+    }
+    aside {
+      border-right: 1px solid var(--line);
+      padding: 22px;
+      background: #141714;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0 0 18px;
+      letter-spacing: 0;
+    }
+    .status {
+      display: grid;
+      gap: 10px;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .pill {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: var(--panel);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .ok { color: var(--ok); }
+    .bad { color: var(--danger); }
+    section {
+      padding: 24px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 20px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 18px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(180px, 1fr));
+      gap: 14px;
+      align-content: start;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(260px, 360px) 1fr;
+      gap: 18px;
+      align-content: start;
+    }
+    .editor {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+    .editor h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+    .chain {
+      display: grid;
+      gap: 8px;
+    }
+    .block {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #111411;
+    }
+    .block strong {
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    .icon {
+      width: 30px;
+      height: 30px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0;
+    }
+    select {
+      width: 100%;
+      color: var(--text);
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 10px 12px;
+      font: inherit;
+    }
+    .control {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      min-height: 120px;
+      display: grid;
+      gap: 12px;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      color: var(--text);
+      background: var(--panel2);
+      border-radius: 7px;
+      padding: 10px 13px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #17150d;
+      font-weight: 700;
+    }
+    button.active {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    button:disabled, select:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    pre {
+      margin: 0;
+      min-height: 110px;
+      max-height: 190px;
+      overflow: auto;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      padding-top: 14px;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); }
+      .workspace { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr; }
+      .topbar { align-items: stretch; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <aside>
+      <h1>Teensy NAM A2-Lite</h1>
+      <div class="actions">
+        <button id="connect" class="primary">Connect</button>
+        <button id="reload">Reload Model</button>
+      </div>
+      <div class="status">
+        <div class="pill"><span>Serial</span><strong id="serialState" class="bad">offline</strong></div>
+        <div class="pill"><span>Model</span><strong id="modelState" class="bad">missing</strong></div>
+        <div class="pill"><span>Input</span><strong id="inputState">0.000</strong></div>
+        <div class="pill"><span>Output</span><strong id="outputState">0.000</strong></div>
+        <div class="pill"><span>CPU</span><strong id="cpuState">0%</strong></div>
+        <div class="pill"><span>Peak</span><strong id="maxState">0%</strong></div>
+      </div>
+    </aside>
+    <section>
+      <div class="topbar">
+        <div class="actions">
+          <button id="bypass" class="active">Bypass</button>
+          <button id="testTone">Test Tone</button>
+          <button id="loadChain" class="primary">Load to Pedal</button>
+          <button data-preset="clean">Clean</button>
+          <button data-preset="crunch">Crunch</button>
+          <button data-preset="lead">Lead</button>
+        </div>
+      </div>
+      <div class="workspace">
+        <div class="editor">
+          <h2>Signal Chain</h2>
+          <div class="chain" id="chain"></div>
+          <select id="addBlock">
+            <option value="">Add block...</option>
+          </select>
+          <div class="actions">
+            <button id="defaultChain">Default</button>
+            <button id="ampChain">Amp + Cab</button>
+          </div>
+        </div>
+        <div class="controls" id="controls"></div>
+      </div>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <script>
+    const controls = [
+      ["drive", "Input Drive", 0, 4, 0.01, 1.0],
+      ["output", "Output", 0, 1.5, 0.01, 0.8],
+      ["gate", "Gate dB", -96, -24, 1, -72],
+      ["lowcut", "Low Cut Hz", 20, 500, 1, 80],
+      ["presence", "Presence", -1, 1, 0.01, 0],
+      ["cab", "Cab Blend", 0, 1, 0.01, 0]
+    ];
+    const presets = {
+      clean: { drive: 0.75, output: 0.9, gate: -82, lowcut: 75, presence: 0.05, cab: 0 },
+      crunch: { drive: 1.35, output: 0.75, gate: -72, lowcut: 90, presence: 0.18, cab: 0 },
+      lead: { drive: 2.15, output: 0.62, gate: -64, lowcut: 105, presence: 0.28, cab: 0 }
+    };
+    const blockLabels = {
+      gate: "Gate",
+      lowcut: "Low Cut",
+      drive: "Drive",
+      amp: "NAM/Amp Slot",
+      cab: "Cab/IR Slot",
+      presence: "Presence",
+      output: "Output"
+    };
+    const blockOptions = Object.keys(blockLabels);
+    const maxChainBlocks = 8;
+    let chain = ["gate", "lowcut", "drive", "amp", "cab", "presence", "output"];
+    let port, writer, reader, bypass = true, testTone = false;
+    const els = Object.fromEntries(["connect","reload","bypass","testTone","loadChain","defaultChain","ampChain","addBlock","chain","controls","log","serialState","modelState","inputState","outputState","cpuState","maxState"].map(id => [id, document.getElementById(id)]));
+    const values = {};
+
+    function log(line) {
+      els.log.textContent = `${line}\n${els.log.textContent}`.slice(0, 5000);
+    }
+    async function send(line) {
+      if (!writer) {
+        log(`! serial offline: ${line}`);
+        return false;
+      }
+      await writer.write(new TextEncoder().encode(`${line}\n`));
+      log(`> ${line}`);
+      return true;
+    }
+    function chainCommand() {
+      return `CHAIN ${chain.join(" ")}`;
+    }
+    async function sendPatch() {
+      await send(chainCommand());
+      for (const [id, value] of Object.entries(values)) {
+        await send(`SET ${id} ${value}`);
+      }
+    }
+    function renderChain() {
+      els.chain.innerHTML = "";
+      chain.forEach((id, index) => {
+        const row = document.createElement("div");
+        row.className = "block";
+        row.innerHTML = `
+          <strong>${blockLabels[id] || id}</strong>
+          <button class="icon" title="Move up" ${index === 0 ? "disabled" : ""}>Up</button>
+          <button class="icon" title="Move down" ${index === chain.length - 1 ? "disabled" : ""}>Dn</button>
+          <button class="icon" title="Remove">X</button>
+        `;
+        const [up, down, remove] = row.querySelectorAll("button");
+        up.addEventListener("click", () => {
+          [chain[index - 1], chain[index]] = [chain[index], chain[index - 1]];
+          renderChain();
+        });
+        down.addEventListener("click", () => {
+          [chain[index + 1], chain[index]] = [chain[index], chain[index + 1]];
+          renderChain();
+        });
+        remove.addEventListener("click", () => {
+          chain.splice(index, 1);
+          if (chain.length === 0) chain = ["output"];
+          renderChain();
+        });
+        els.chain.appendChild(row);
+      });
+      els.addBlock.disabled = chain.length >= maxChainBlocks;
+    }
+    function buildBlockPicker() {
+      els.addBlock.innerHTML = `<option value="">Add block...</option>`;
+      blockOptions.forEach(id => {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = blockLabels[id];
+        els.addBlock.appendChild(option);
+      });
+    }
+    function buildControls() {
+      controls.forEach(([id, name, min, max, step, value]) => {
+        values[id] = value;
+        const wrap = document.createElement("div");
+        wrap.className = "control";
+        wrap.innerHTML = `<label><span>${name}</span><strong id="${id}Value">${value}</strong></label><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}">`;
+        els.controls.appendChild(wrap);
+        const input = wrap.querySelector("input");
+        const label = wrap.querySelector("strong");
+        input.addEventListener("input", () => {
+          values[id] = Number(input.value);
+          label.textContent = input.value;
+          send(`SET ${id} ${input.value}`);
+        });
+      });
+    }
+    function setControl(id, value) {
+      const input = document.getElementById(id);
+      const label = document.getElementById(`${id}Value`);
+      if (!input || !label) return;
+      input.value = value;
+      label.textContent = value;
+      values[id] = Number(value);
+    }
+    function parseState(line) {
+      const pairs = Object.fromEntries([...line.matchAll(/(\w+)=([^ ]+)/g)].map(m => [m[1], m[2]]));
+      controls.forEach(([id]) => {
+        if (pairs[id] !== undefined) setControl(id, pairs[id]);
+      });
+      if (pairs.model) {
+        els.modelState.textContent = pairs.model === "1" ? "loaded" : "missing";
+        els.modelState.className = pairs.model === "1" ? "ok" : "bad";
+      }
+      if (pairs.cpu) els.cpuState.textContent = `${pairs.cpu}%`;
+      if (pairs.max) els.maxState.textContent = `${pairs.max}%`;
+      if (pairs.in) els.inputState.textContent = pairs.in;
+      if (pairs.out) els.outputState.textContent = pairs.out;
+      if (pairs.chain) {
+        chain = pairs.chain.split(",").filter(id => blockLabels[id]);
+        if (chain.length === 0) chain = ["output"];
+        if (chain.length > maxChainBlocks) chain = chain.slice(0, maxChainBlocks);
+        renderChain();
+      }
+      if (pairs.test) {
+        testTone = pairs.test === "1";
+        els.testTone.classList.toggle("active", testTone);
+      }
+      if (pairs.bypass) {
+        bypass = pairs.bypass === "1";
+        els.bypass.classList.toggle("active", bypass);
+        els.bypass.textContent = bypass ? "Bypass" : "Active";
+      }
+    }
+    async function readLoop() {
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (port?.readable) {
+        reader = port.readable.getReader();
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\n/);
+            buffer = lines.pop();
+            lines.forEach(line => {
+              const clean = line.trim();
+              if (!clean) return;
+              log(clean);
+              if (clean.startsWith("STATE")) parseState(clean);
+            });
+          }
+        } finally {
+          reader.releaseLock();
+        }
+      }
+    }
+    els.connect.addEventListener("click", async () => {
+      if (!navigator.serial) {
+        log("! Web Serial is not available in this browser");
+        return;
+      }
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        writer = port.writable.getWriter();
+        els.serialState.textContent = "online";
+        els.serialState.className = "ok";
+        readLoop();
+        send("GET");
+      } catch (error) {
+        els.serialState.textContent = "offline";
+        els.serialState.className = "bad";
+        log(`! serial error: ${error.message || error}`);
+      }
+    });
+    els.reload.addEventListener("click", () => send("LOAD"));
+    els.bypass.addEventListener("click", () => send(`SET bypass ${bypass ? 0 : 1}`));
+    els.testTone.addEventListener("click", () => send(`SET test ${testTone ? 0 : 1}`));
+    els.loadChain.addEventListener("click", sendPatch);
+    els.defaultChain.addEventListener("click", () => {
+      chain = ["gate", "lowcut", "drive", "amp", "cab", "presence", "output"];
+      renderChain();
+    });
+    els.ampChain.addEventListener("click", () => {
+      chain = ["lowcut", "gate", "drive", "amp", "cab", "presence", "output"];
+      renderChain();
+    });
+    els.addBlock.addEventListener("change", () => {
+      if (!els.addBlock.value) return;
+      if (chain.length < maxChainBlocks) chain.push(els.addBlock.value);
+      els.addBlock.value = "";
+      renderChain();
+    });
+    document.querySelectorAll("[data-preset]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const preset = presets[button.dataset.preset];
+        for (const [id, value] of Object.entries(preset)) {
+          setControl(id, value);
+          await send(`SET ${id} ${value}`);
+        }
+      });
+    });
+    buildBlockPicker();
+    renderChain();
+    buildControls();
+
+    window.__ampGuiTest = {
+      chainCommand,
+      parseState,
+      renderChain,
+      send,
+      sendPatch,
+      setControl,
+      get chain() { return chain.slice(); },
+      get values() { return { ...values }; },
+      setWriter(testWriter) { writer = testWriter; },
+      clearWriter() { writer = undefined; }
+    };
+  </script>
+</body>
+</html>

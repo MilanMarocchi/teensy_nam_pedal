@@ -1,0 +1,6 @@
+.pio/
+.DS_Store
+build/
+external/nam-pedal/nam-binary-loader/build/
+models/*.nam
+models/*.namb

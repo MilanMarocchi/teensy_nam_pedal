@@ -1,0 +1,7 @@
+[submodule "external/BALibrary"]
+	path = external/BALibrary
+	url = https://github.com/Blackaddr/BALibrary.git
+[submodule "external/nam-pedal"]
+	path = external/nam-pedal
+	url = https://github.com/tone-3000/nam-pedal
+	ignore = untracked
