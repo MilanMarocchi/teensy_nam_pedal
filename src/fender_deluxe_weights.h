@@ -1,6 +1,6 @@
 #pragma once
 
-// Extracted from Tone3000 Fender Deluxe Reverb / Klon A2-nano submodel.
+// Extracted from Tone3000 Fender Deluxe Reverb / Klon A2-Lite submodel.
 static constexpr int kEmbeddedFenderWeightCount = 1871;
 static const float kEmbeddedFenderWeights[kEmbeddedFenderWeightCount] = {
   -0.21386303f, -3.57631612f, -3.40976262f, -0.0151944505f, 0.000318722974f, -1.30588683e-06f,

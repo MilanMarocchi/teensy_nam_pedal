@@ -39,7 +39,7 @@ PY
 
 if ! ffmpeg -hide_banner -loglevel warning -y \
   -f avfoundation -i "$audio_device" \
-  -t "$duration" -af "pan=mono|c0=$audio_channel" -ar 44100 -sample_fmt s16 "$capture"; then
+  -t "$duration" -af "pan=mono|c0=$audio_channel" -ar 48000 -sample_fmt s16 "$capture"; then
   python3 - "$serial" <<'PY'
 import sys, time
 path = sys.argv[1]

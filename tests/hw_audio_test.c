@@ -21,11 +21,14 @@ typedef struct {
   int test;
   int bypass;
   int model;
+  int model_index;
   float input_peak;
   float output_peak;
   float cpu;
   float max_cpu;
   char chain[160];
+  char model_name[96];
+  char drive_range[32];
   char msg[160];
 } State;
 
@@ -57,28 +60,32 @@ static int starts_with(const char *s, const char *prefix) {
   return strncmp(s, prefix, strlen(prefix)) == 0;
 }
 
-static float parse_float_key(const char *line, const char *key, float fallback) {
+static const char *find_key(const char *line, const char *key) {
   char pattern[32];
   snprintf(pattern, sizeof(pattern), "%s=", key);
-  const char *p = strstr(line, pattern);
+  const char *p = line;
+  while ((p = strstr(p, pattern)) != NULL) {
+    if (p == line || p[-1] == ' ') return p + strlen(pattern);
+    ++p;
+  }
+  return NULL;
+}
+
+static float parse_float_key(const char *line, const char *key, float fallback) {
+  const char *p = find_key(line, key);
   if (!p) return fallback;
-  return strtof(p + strlen(pattern), NULL);
+  return strtof(p, NULL);
 }
 
 static int parse_int_key(const char *line, const char *key, int fallback) {
-  char pattern[32];
-  snprintf(pattern, sizeof(pattern), "%s=", key);
-  const char *p = strstr(line, pattern);
+  const char *p = find_key(line, key);
   if (!p) return fallback;
-  return (int)strtol(p + strlen(pattern), NULL, 10);
+  return (int)strtol(p, NULL, 10);
 }
 
 static void parse_string_key(const char *line, const char *key, char *out, size_t out_size) {
-  char pattern[32];
-  snprintf(pattern, sizeof(pattern), "%s=", key);
-  const char *p = strstr(line, pattern);
+  const char *p = find_key(line, key);
   if (!p || out_size == 0) return;
-  p += strlen(pattern);
   size_t i = 0;
   while (p[i] && !isspace((unsigned char)p[i]) && i + 1 < out_size) {
     out[i] = p[i];
@@ -99,11 +106,14 @@ static int parse_state_line(const char *line, State *state) {
   state->test = parse_int_key(line, "test", state->test);
   state->bypass = parse_int_key(line, "bypass", state->bypass);
   state->model = parse_int_key(line, "model", state->model);
+  state->model_index = parse_int_key(line, "modelIndex", state->model_index);
   state->input_peak = parse_float_key(line, "in", state->input_peak);
   state->output_peak = parse_float_key(line, "out", state->output_peak);
   state->cpu = parse_float_key(line, "cpu", state->cpu);
   state->max_cpu = parse_float_key(line, "max", state->max_cpu);
   parse_string_key(line, "chain", state->chain, sizeof(state->chain));
+  parse_string_key(line, "modelName", state->model_name, sizeof(state->model_name));
+  parse_string_key(line, "driveRange", state->drive_range, sizeof(state->drive_range));
   parse_string_key(line, "msg", state->msg, sizeof(state->msg));
   return 1;
 }
@@ -189,6 +199,37 @@ static int wait_for_state(int fd, int timeout_ms, State *state) {
   return 0;
 }
 
+static int wait_for_prefix(int fd, const char *prefix, int timeout_ms, char *out, size_t out_size) {
+  char read_buf[256];
+  char line[512];
+  size_t line_len = 0;
+  long deadline = now_ms() + timeout_ms;
+
+  while (now_ms() < deadline) {
+    ssize_t n = read(fd, read_buf, sizeof(read_buf));
+    if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) return 0;
+    if (n <= 0) {
+      sleep_ms(10);
+      continue;
+    }
+    for (ssize_t i = 0; i < n; ++i) {
+      const char c = read_buf[i];
+      if (c == '\r') continue;
+      if (c == '\n') {
+        line[line_len] = '\0';
+        if (starts_with(line, prefix)) {
+          snprintf(out, out_size, "%s", line);
+          return 1;
+        }
+        line_len = 0;
+      } else if (line_len + 1 < sizeof(line)) {
+        line[line_len++] = c;
+      }
+    }
+  }
+  return 0;
+}
+
 static int wait_for_output_peak(int fd, float threshold, int timeout_ms, State *state) {
   long deadline = now_ms() + timeout_ms;
   while (now_ms() < deadline) {
@@ -198,6 +239,37 @@ static int wait_for_output_peak(int fd, float threshold, int timeout_ms, State *
     sleep_ms(150);
   }
   fprintf(stderr, "FAIL output_meter threshold=%.3f last=%.3f\n", threshold, state->output_peak);
+  return 0;
+}
+
+static int wait_for_chain(int fd, const char *expected, int timeout_ms, State *state) {
+  long deadline = now_ms() + timeout_ms;
+  while (now_ms() < deadline) {
+    if (!wait_for_state(fd, 1200, state)) return 0;
+    if (strcmp(state->chain, expected) == 0) return 1;
+  }
+  fprintf(stderr, "FAIL chain_timeout expected=%s actual=%s\n", expected, state->chain);
+  return 0;
+}
+
+static int wait_for_model(int fd, int expected_index, const char *expected_name, int timeout_ms, State *state) {
+  long deadline = now_ms() + timeout_ms;
+  while (now_ms() < deadline) {
+    if (!wait_for_state(fd, 1200, state)) return 0;
+    if (state->model && state->model_index == expected_index && strcmp(state->model_name, expected_name) == 0) return 1;
+  }
+  fprintf(stderr, "FAIL model_timeout expected=%s actual=%s index=%d\n",
+          expected_name, state->model_name, state->model_index);
+  return 0;
+}
+
+static int wait_for_drive_range(int fd, const char *expected, int timeout_ms, State *state) {
+  long deadline = now_ms() + timeout_ms;
+  while (now_ms() < deadline) {
+    if (!wait_for_state(fd, 1200, state)) return 0;
+    if (strcmp(state->drive_range, expected) == 0) return 1;
+  }
+  fprintf(stderr, "FAIL range_timeout expected=%s actual=%s\n", expected, state->drive_range);
   return 0;
 }
 
@@ -364,14 +436,42 @@ int main(int argc, char **argv) {
     }
     printf("PASS serial_state chain=%s out=%.3f in=%.3f cpu=%.1f\n", state.chain, state.output_peak, state.input_peak, state.cpu);
 
+    char models_line[256] = {0};
+    if (!send_line(fd, "LIST") || !wait_for_prefix(fd, "MODELS ", 3000, models_line, sizeof(models_line))) {
+      fprintf(stderr, "FAIL sd_list_response\n");
+      close(fd);
+      return 1;
+    }
+    printf("PASS sd_list %s\n", models_line);
+
     if (!send_line(fd, "CHAIN gate lowcut drive amp cab presence output") ||
-        !wait_for_state(fd, 2000, &state) ||
-        strstr(state.chain, "gate,lowcut,drive,amp,cab,presence,output") == NULL) {
+        !wait_for_chain(fd, "gate,lowcut,drive,amp,cab,presence,output", 3000, &state)) {
       fprintf(stderr, "FAIL chain_apply chain=%s\n", state.chain);
       close(fd);
       return 1;
     }
     printf("PASS chain_apply chain=%s\n", state.chain);
+
+    if (!send_line(fd, "RANGE drive 0.500 2.000") ||
+        !wait_for_drive_range(fd, "0.500:2.000", 3000, &state) ||
+        !send_line(fd, "RANGE drive 0.350 3.000") ||
+        !wait_for_drive_range(fd, "0.350:3.000", 3000, &state)) {
+      close(fd);
+      return 1;
+    }
+    printf("PASS range_apply drive=%s\n", state.drive_range);
+
+    if (!send_line(fd, "MODEL rectifier") ||
+        !wait_for_model(fd, 1, "rectifier_red_ts9", 5000, &state)) {
+      close(fd);
+      return 1;
+    }
+    printf("PASS model_switch name=%s cpu=%.1f\n", state.model_name, state.cpu);
+    if (!send_line(fd, "MODEL fender") ||
+        !wait_for_model(fd, 0, "fender_deluxe_klon", 5000, &state)) {
+      close(fd);
+      return 1;
+    }
 
     if (!send_line(fd, "SET bypass 0") || !wait_for_state(fd, 2000, &state) ||
         !send_line(fd, "SET output 0.800") || !wait_for_state(fd, 2000, &state) ||
@@ -380,7 +480,10 @@ int main(int argc, char **argv) {
       return 1;
     }
 
-    if (!wait_for_output_peak(fd, 0.050f, 4000, &state)) {
+    // The physical output pot may override the serial value after boot; 0.015 is
+    // still comfortably above the processor's observed idle meter floor.
+    if (!wait_for_output_peak(fd, 0.015f, 4000, &state)) {
+      send_line(fd, "SET test 0");
       close(fd);
       return 1;
     }

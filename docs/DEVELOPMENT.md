@@ -26,9 +26,19 @@ The plain `teensy41` environment builds with `NAM_ENGINE_DISABLED`; use `teensy4
 
 ```sh
 ./tools/test_gui.sh
+python3 -m unittest tests/test_a2lite_extract.py
 ```
 
 This is a lightweight Node smoke test for the browser editor JavaScript.
+
+## Desktop App
+
+```sh
+./tools/build_desktop.sh
+./desktop/build/amp_modeller_desktop
+```
+
+The first configure downloads the pinned Dear ImGui source. SDL2 must be installed through the host package manager.
 
 ## Hardware Serial Test
 
@@ -54,6 +64,8 @@ AUDIO_DEVICE_INDEX=":5" AUDIO_CHANNEL=c0 ./tools/capture_audio_test.sh
 ```
 
 Adjust `AUDIO_DEVICE_INDEX` and `AUDIO_CHANNEL` for your interface input.
+
+The firmware and WM8731 are configured for 48 kHz to match the A2 model. Confirm the captured interface file reports 48 kHz during board validation.
 
 ## Submodules
 

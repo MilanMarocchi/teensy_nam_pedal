@@ -22,6 +22,12 @@ struct AmpState {
   float lowcutHz = 80.0f;
   float presence = 0.0f;
   float cab = 0.0f;
+  float driveMin = 0.35f;
+  float driveMax = 3.0f;
+  float presenceMin = -0.65f;
+  float presenceMax = 0.65f;
+  float outputMin = 0.2f;
+  float outputMax = 1.5f;
   FxBlock chain[kMaxFxChain] = {FX_LOWCUT, FX_DRIVE, FX_AMP, FX_OUTPUT};
   uint8_t chainLength = 4;
   bool testTone = false;

@@ -155,7 +155,7 @@ async function run() {
   assert.deepStrictEqual(plain(api.chain), ["gate", "lowcut", "drive", "amp", "cab", "presence", "output"]);
   assert.strictEqual(api.chainCommand(), "CHAIN gate lowcut drive amp cab presence output");
 
-  api.parseState("STATE drive=2.500 output=0.620 gate=-64.0 lowcut=105.0 presence=0.28 cab=0.45 chain=lowcut,gate,drive,amp,cab,presence,output test=1 bypass=0 model=1 in=0.123 out=0.456 cpu=3.2 max=4.8 msg=ok");
+  api.parseState("STATE drive=2.500 output=0.620 gate=-64.0 lowcut=105.0 presence=0.28 cab=0.45 driveRange=0.4:2.8 presenceRange=-0.5:0.7 outputRange=0.25:1.2 chain=lowcut,gate,drive,amp,cab,presence,output test=1 bypass=0 model=1 in=0.123 out=0.456 cpu=3.2 max=4.8 msg=ok");
   assert.strictEqual(document.getElementById("drive").value, "2.500");
   assert.strictEqual(document.getElementById("output").value, "0.620");
   assert.strictEqual(document.getElementById("inputState").textContent, "0.123");
@@ -163,6 +163,7 @@ async function run() {
   assert.strictEqual(document.getElementById("modelState").textContent, "loaded");
   assert.strictEqual(document.getElementById("bypass").textContent, "Active");
   assert.deepStrictEqual(plain(api.chain), ["lowcut", "gate", "drive", "amp", "cab", "presence", "output"]);
+  assert.deepStrictEqual(plain(api.ranges.drive), [0.4, 2.8]);
 
   const sent = [];
   api.setWriter({
@@ -173,6 +174,7 @@ async function run() {
   });
   await api.sendPatch();
   assert.strictEqual(sent[0], "CHAIN lowcut gate drive amp cab presence output");
+  assert(sent.includes("RANGE drive 0.4 2.8"));
   assert(sent.includes("SET drive 2.5"));
   assert(sent.includes("SET output 0.62"));
 

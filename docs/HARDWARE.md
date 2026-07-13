@@ -45,6 +45,12 @@ The Teensy can be powered over micro USB for development. If your enclosure/peda
 - LED 1: Fender slot.
 - LED 2: Rectifier slot.
 
+The pot ranges are runtime defaults. Use `RANGE drive`, `RANGE presence`, and `RANGE output` from either editor to narrow or shift their sweeps for a particular capture.
+
+## Sample Rate
+
+The A2 model and Teensy I2S clock run at 48 kHz. Firmware setup overrides BALibrary's WM8731 sampling register default to select 48 kHz with a 256 x Fs master clock. Confirm codec lock and a 48 kHz captured stream during the first board bring-up.
+
 ## Serial Sanity Check
 
 Run:

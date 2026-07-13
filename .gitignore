@@ -1,6 +1,9 @@
 .pio/
 .DS_Store
 build/
+desktop/build/
+__pycache__/
+*.pyc
 external/nam-pedal/nam-binary-loader/build/
 models/*.nam
 models/*.namb

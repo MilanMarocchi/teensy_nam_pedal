@@ -33,6 +33,7 @@ constexpr int kPotCalibMax = 1016;
 constexpr bool kPotSwapDirection = true;
 char lineBuffer[160];
 uint8_t lineLength = 0;
+bool lineOverflow = false;
 uint32_t lastStateMs = 0;
 unsigned gainPotHandle = 0;
 unsigned tonePotHandle = 0;
@@ -82,6 +83,18 @@ void printState() {
   Serial.print(ampState.presence, 2);
   Serial.print(" cab=");
   Serial.print(ampState.cab, 2);
+  Serial.print(" driveRange=");
+  Serial.print(ampState.driveMin, 3);
+  Serial.print(":");
+  Serial.print(ampState.driveMax, 3);
+  Serial.print(" presenceRange=");
+  Serial.print(ampState.presenceMin, 3);
+  Serial.print(":");
+  Serial.print(ampState.presenceMax, 3);
+  Serial.print(" outputRange=");
+  Serial.print(ampState.outputMin, 3);
+  Serial.print(":");
+  Serial.print(ampState.outputMax, 3);
   Serial.print(" chain=");
   for (uint8_t i = 0; i < ampState.chainLength; ++i) {
     if (i > 0) Serial.print(",");
@@ -111,7 +124,9 @@ void printState() {
 
 float parseFloatValue(const char *value, float fallback) {
   if (!value) return fallback;
-  return strtof(value, nullptr);
+  char *end = nullptr;
+  const float parsed = strtof(value, &end);
+  return end != value && *end == '\0' && isfinite(parsed) ? parsed : fallback;
 }
 
 void applyState() {
@@ -121,6 +136,12 @@ void applyState() {
   ampState.lowcutHz = constrain(ampState.lowcutHz, 20.0f, 500.0f);
   ampState.presence = constrain(ampState.presence, -1.0f, 1.0f);
   ampState.cab = constrain(ampState.cab, 0.0f, 1.0f);
+  ampState.driveMin = constrain(ampState.driveMin, 0.0f, 3.99f);
+  ampState.driveMax = constrain(ampState.driveMax, ampState.driveMin + 0.01f, 4.0f);
+  ampState.presenceMin = constrain(ampState.presenceMin, -1.0f, 0.99f);
+  ampState.presenceMax = constrain(ampState.presenceMax, ampState.presenceMin + 0.01f, 1.0f);
+  ampState.outputMin = constrain(ampState.outputMin, 0.0f, 1.49f);
+  ampState.outputMax = constrain(ampState.outputMax, ampState.outputMin + 0.01f, 1.5f);
   ampState.chainLength = constrain(ampState.chainLength, 1, kMaxFxChain);
   namProcessor.setState(ampState);
 }
@@ -146,6 +167,25 @@ void setParam(const char *name, const char *value) {
   applyState();
 }
 
+void setRange(const char *name, const char *minimum, const char *maximum) {
+  if (!name || !minimum || !maximum) return;
+  const float lo = parseFloatValue(minimum, NAN);
+  const float hi = parseFloatValue(maximum, NAN);
+  if (!isfinite(lo) || !isfinite(hi) || lo >= hi) return;
+
+  if (strcmp(name, "drive") == 0) {
+    ampState.driveMin = lo;
+    ampState.driveMax = hi;
+  } else if (strcmp(name, "presence") == 0) {
+    ampState.presenceMin = lo;
+    ampState.presenceMax = hi;
+  } else if (strcmp(name, "output") == 0) {
+    ampState.outputMin = lo;
+    ampState.outputMax = hi;
+  }
+  applyState();
+}
+
 void setChainFromTokens() {
   AmpState next = ampState;
   next.chainLength = 0;
@@ -163,6 +203,32 @@ void setChainFromTokens() {
     ampState = next;
     applyState();
   }
+}
+
+void printSdModels() {
+  File root = SD.open("/");
+  if (!root || !root.isDirectory()) {
+    Serial.println("MODELS error=sd_unavailable");
+    return;
+  }
+
+  uint16_t count = 0;
+  File entry;
+  while ((entry = root.openNextFile())) {
+    const char *name = entry.name();
+    const size_t length = strlen(name);
+    if (!entry.isDirectory() && length > 4 && strcasecmp(name + length - 4, ".a2n") == 0) {
+      Serial.print("MODELFILE path=/");
+      Serial.print(name);
+      Serial.print(" size=");
+      Serial.println(entry.size());
+      ++count;
+    }
+    entry.close();
+  }
+  root.close();
+  Serial.print("MODELS count=");
+  Serial.println(count);
 }
 
 bool loadModelByArg(const char *arg) {
@@ -186,7 +252,7 @@ bool switchAmp(bool next) {
   AudioNoInterrupts();
   const bool ok = next ? namEngine.loadNext() : namEngine.loadPrevious();
   AudioInterrupts();
-  ampState.bypass = !ok;
+  if (ok) ampState.bypass = false;
   applyState();
   updateModelLeds();
   return ok;
@@ -219,15 +285,15 @@ void pollPhysicalControls() {
   bool changed = false;
   float value = 0.0f;
   if (controls.checkPotValue(gainPotHandle, value)) {
-    ampState.drive = 0.35f + value * 2.65f;
+    ampState.drive = ampState.driveMin + value * (ampState.driveMax - ampState.driveMin);
     changed = true;
   }
   if (controls.checkPotValue(tonePotHandle, value)) {
-    ampState.presence = -0.65f + value * 1.3f;
+    ampState.presence = ampState.presenceMin + value * (ampState.presenceMax - ampState.presenceMin);
     changed = true;
   }
   if (controls.checkPotValue(outputPotHandle, value)) {
-    ampState.output = 0.20f + value * 1.30f;
+    ampState.output = ampState.outputMin + value * (ampState.outputMax - ampState.outputMin);
     changed = true;
   }
 
@@ -254,6 +320,12 @@ void handleLine(char *line) {
     char *value = strtok(nullptr, " \t");
     setParam(name, value);
     printState();
+  } else if (strcmp(cmd, "RANGE") == 0) {
+    char *name = strtok(nullptr, " \t");
+    char *minimum = strtok(nullptr, " \t");
+    char *maximum = strtok(nullptr, " \t");
+    setRange(name, minimum, maximum);
+    printState();
   } else if (strcmp(cmd, "CHAIN") == 0) {
     setChainFromTokens();
     printState();
@@ -262,7 +334,7 @@ void handleLine(char *line) {
     AudioNoInterrupts();
     const bool ok = namEngine.loadFromSd(path ? path : kModelPath);
     AudioInterrupts();
-    ampState.bypass = !ok;
+    if (ok) ampState.bypass = false;
     applyState();
     printState();
   } else if (strcmp(cmd, "MODEL") == 0) {
@@ -270,7 +342,7 @@ void handleLine(char *line) {
     AudioNoInterrupts();
     const bool ok = loadModelByArg(arg);
     AudioInterrupts();
-    ampState.bypass = !ok;
+    if (ok) ampState.bypass = false;
     applyState();
     updateModelLeds();
     printState();
@@ -280,6 +352,8 @@ void handleLine(char *line) {
     printState();
   } else if (strcmp(cmd, "GET") == 0) {
     printState();
+  } else if (strcmp(cmd, "LIST") == 0) {
+    printSdModels();
   }
 }
 
@@ -288,6 +362,12 @@ void pollSerial() {
     char c = static_cast<char>(Serial.read());
     if (c == '\r') continue;
     if (c == '\n') {
+      if (lineOverflow) {
+        Serial.println("ERROR command_too_long");
+        lineOverflow = false;
+        lineLength = 0;
+        continue;
+      }
       lineBuffer[lineLength] = '\0';
       handleLine(lineBuffer);
       lineLength = 0;
@@ -295,6 +375,8 @@ void pollSerial() {
     }
     if (lineLength < sizeof(lineBuffer) - 1) {
       lineBuffer[lineLength++] = c;
+    } else {
+      lineOverflow = true;
     }
   }
 }
@@ -312,6 +394,11 @@ void setup() {
   codec.disable();
   delay(100);
   codec.enable();
+  // BALibrary defaults the WM8731 to 44.1 kHz. A2 models are trained at 48 kHz.
+  codec.setActivate(false);
+  codec.writeI2C(8, 0x00);
+  codec.setActivate(true);
+  delay(10);
   codec.setHeadphoneVolume(0.9f);
   codec.setLeftInputGain(0x08);
   codec.setRightInputGain(0x08);

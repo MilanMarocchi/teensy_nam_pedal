@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Teensy NAM A2-Lite</title>
+  <title>Amp Modeller</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #101210;
-      --panel: #191d1a;
-      --panel2: #222720;
-      --text: #f1f3ed;
-      --muted: #aeb6aa;
-      --accent: #f2c14e;
-      --line: #343a32;
+      --bg: #0e1011;
+      --panel: #171a1c;
+      --panel2: #23272a;
+      --text: #f0f1ed;
+      --muted: #a8aead;
+      --accent: #e8ad3d;
+      --line: #33383b;
       --danger: #f26d5b;
       --ok: #77c66e;
     }
@@ -32,7 +32,7 @@
     aside {
       border-right: 1px solid var(--line);
       padding: 22px;
-      background: #141714;
+      background: #121516;
     }
     h1 {
       font-size: 22px;
@@ -172,6 +172,22 @@
       opacity: 0.45;
     }
     .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .model-tools { display: grid; gap: 10px; }
+    .path-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    input[type="text"], input[type="number"] {
+      min-width: 0;
+      color: var(--text);
+      background: #111416;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px 10px;
+      font: inherit;
+    }
+    details { border-top: 1px solid var(--line); padding-top: 12px; }
+    summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 700; }
+    .ranges { display: grid; gap: 10px; margin-top: 12px; }
+    .range-row { display: grid; grid-template-columns: 1fr 82px 82px; gap: 8px; align-items: center; }
+    .range-row span { color: var(--muted); font-size: 13px; }
     pre {
       margin: 0;
       min-height: 110px;
@@ -195,7 +211,8 @@
 <body>
   <main>
     <aside>
-      <h1>Teensy NAM A2-Lite</h1>
+      <h1>Amp Modeller</h1>
+      <p style="color:var(--muted);font-size:13px;margin:-10px 0 18px">Teensy 4.1 / NAM A2 nano</p>
       <div class="actions">
         <button id="connect" class="primary">Connect</button>
         <button id="reload">Reload Model</button>
@@ -222,6 +239,18 @@
       </div>
       <div class="workspace">
         <div class="editor">
+          <h2>Model Library</h2>
+          <div class="model-tools">
+            <div class="actions">
+              <button data-model="fender">Fender Deluxe</button>
+              <button data-model="rectifier">Rectifier Red</button>
+              <button id="listModels">Refresh SD</button>
+            </div>
+            <div class="path-row">
+              <input id="modelPath" type="text" value="/model.a2n" aria-label="SD model path">
+              <button id="loadModel">Load</button>
+            </div>
+          </div>
           <h2>Signal Chain</h2>
           <div class="chain" id="chain"></div>
           <select id="addBlock">
@@ -231,6 +260,10 @@
             <button id="defaultChain">Default</button>
             <button id="ampChain">Amp + Cab</button>
           </div>
+          <details>
+            <summary>Physical knob ranges</summary>
+            <div class="ranges" id="ranges"></div>
+          </details>
         </div>
         <div class="controls" id="controls"></div>
       </div>
@@ -263,9 +296,15 @@
     };
     const blockOptions = Object.keys(blockLabels);
     const maxChainBlocks = 8;
+    const ranges = {
+      drive: [0.35, 3.0],
+      presence: [-0.65, 0.65],
+      output: [0.2, 1.5]
+    };
+    const absoluteRanges = { drive: [0, 4], presence: [-1, 1], output: [0, 1.5] };
     let chain = ["gate", "lowcut", "drive", "amp", "cab", "presence", "output"];
     let port, writer, reader, bypass = true, testTone = false;
-    const els = Object.fromEntries(["connect","reload","bypass","testTone","loadChain","defaultChain","ampChain","addBlock","chain","controls","log","serialState","modelState","inputState","outputState","cpuState","maxState"].map(id => [id, document.getElementById(id)]));
+    const els = Object.fromEntries(["connect","reload","bypass","testTone","loadChain","defaultChain","ampChain","addBlock","chain","controls","ranges","log","serialState","modelState","inputState","outputState","cpuState","maxState","modelPath","loadModel","listModels"].map(id => [id, document.getElementById(id)]));
     const values = {};
 
     function log(line) {
@@ -285,6 +324,9 @@
     }
     async function sendPatch() {
       await send(chainCommand());
+      for (const [id, [min, max]] of Object.entries(ranges)) {
+        await send(`RANGE ${id} ${min} ${max}`);
+      }
       for (const [id, value] of Object.entries(values)) {
         await send(`SET ${id} ${value}`);
       }
@@ -332,7 +374,8 @@
         values[id] = value;
         const wrap = document.createElement("div");
         wrap.className = "control";
-        wrap.innerHTML = `<label><span>${name}</span><strong id="${id}Value">${value}</strong></label><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}">`;
+        const activeRange = ranges[id] || [min, max];
+        wrap.innerHTML = `<label><span>${name}</span><strong id="${id}Value">${value}</strong></label><input id="${id}" type="range" min="${activeRange[0]}" max="${activeRange[1]}" step="${step}" value="${value}">`;
         els.controls.appendChild(wrap);
         const input = wrap.querySelector("input");
         const label = wrap.querySelector("strong");
@@ -342,6 +385,33 @@
           send(`SET ${id} ${input.value}`);
         });
       });
+    }
+    function setRange(id, min, max) {
+      const bounds = absoluteRanges[id];
+      if (!bounds) return;
+      min = Math.max(bounds[0], Math.min(Number(min), bounds[1]));
+      max = Math.max(bounds[0], Math.min(Number(max), bounds[1]));
+      if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) return;
+      ranges[id] = [min, max];
+      const input = document.getElementById(id);
+      if (input) { input.min = min; input.max = max; }
+      const minInput = document.getElementById(`${id}RangeMin`);
+      const maxInput = document.getElementById(`${id}RangeMax`);
+      if (minInput) minInput.value = min;
+      if (maxInput) maxInput.value = max;
+    }
+    function buildRanges() {
+      for (const [id, [min, max]] of Object.entries(ranges)) {
+        const row = document.createElement("div");
+        row.className = "range-row";
+        row.innerHTML = `<span>${blockLabels[id] || id}</span><input id="${id}RangeMin" type="number" value="${min}" step="0.01" aria-label="${id} minimum"><input id="${id}RangeMax" type="number" value="${max}" step="0.01" aria-label="${id} maximum">`;
+        const inputs = row.querySelectorAll("input");
+        inputs.forEach?.(input => input.addEventListener("change", () => {
+          setRange(id, inputs[0].value, inputs[1].value);
+          send(`RANGE ${id} ${ranges[id][0]} ${ranges[id][1]}`);
+        }));
+        els.ranges.appendChild(row);
+      }
     }
     function setControl(id, value) {
       const input = document.getElementById(id);
@@ -356,6 +426,11 @@
       controls.forEach(([id]) => {
         if (pairs[id] !== undefined) setControl(id, pairs[id]);
       });
+      for (const id of Object.keys(ranges)) {
+        if (!pairs[`${id}Range`]) continue;
+        const [min, max] = pairs[`${id}Range`].split(":");
+        setRange(id, min, max);
+      }
       if (pairs.model) {
         els.modelState.textContent = pairs.model === "1" ? "loaded" : "missing";
         els.modelState.className = pairs.model === "1" ? "ok" : "bad";
@@ -424,6 +499,9 @@
       }
     });
     els.reload.addEventListener("click", () => send("LOAD"));
+    els.loadModel.addEventListener("click", () => send(`LOAD ${els.modelPath.value || "/model.a2n"}`));
+    els.listModels.addEventListener("click", () => send("LIST"));
+    document.querySelectorAll("[data-model]").forEach(button => button.addEventListener("click", () => send(`MODEL ${button.dataset.model}`)));
     els.bypass.addEventListener("click", () => send(`SET bypass ${bypass ? 0 : 1}`));
     els.testTone.addEventListener("click", () => send(`SET test ${testTone ? 0 : 1}`));
     els.loadChain.addEventListener("click", sendPatch);
@@ -453,6 +531,7 @@
     buildBlockPicker();
     renderChain();
     buildControls();
+    buildRanges();
 
     window.__ampGuiTest = {
       chainCommand,
@@ -463,6 +542,7 @@
       setControl,
       get chain() { return chain.slice(); },
       get values() { return { ...values }; },
+      get ranges() { return JSON.parse(JSON.stringify(ranges)); },
       setWriter(testWriter) { writer = testWriter; },
       clearWriter() { writer = undefined; }
     };

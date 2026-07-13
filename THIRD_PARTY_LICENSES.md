@@ -37,6 +37,17 @@ Because the firmware is statically linked for a microcontroller, redistributors 
 - License in this checkout: MIT
 - Copyright notice in license: Copyright (c) 2026 Joao Felipe Santos
 
+## Dear ImGui
+
+- Build source: fetched by `desktop/CMakeLists.txt` from https://github.com/ocornut/imgui
+- Pinned version: `v1.91.9b`
+- License: MIT
+- Copyright notice: Copyright (c) 2014-2025 Omar Cornut
+
+## SDL2
+
+The standalone controller links to the system SDL2 installation. SDL2 retains its upstream zlib license and is not vendored in this repository.
+
 ## Teensy / PlatformIO / Arduino Dependencies
 
 The firmware is built with PlatformIO's Teensy platform and the Arduino/Teensy framework packages. Those dependencies retain their own upstream licenses and notices.

@@ -3,7 +3,7 @@
 #include <arm_math.h>
 
 namespace {
-constexpr float kSampleRate = 44100.0f;
+constexpr float kSampleRate = AUDIO_SAMPLE_RATE_EXACT;
 constexpr float kBlockBudgetUs = 1000000.0f * AUDIO_BLOCK_SAMPLES / kSampleRate;
 
 float clampf(float value, float lo, float hi) {

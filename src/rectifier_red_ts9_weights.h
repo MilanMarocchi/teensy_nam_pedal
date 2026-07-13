@@ -1,6 +1,6 @@
 #pragma once
 
-// Extracted from Tone3000 Rectifier Red + TS9 A2-nano submodel.
+// Extracted from Tone3000 Rectifier Red + TS9 A2-Lite submodel.
 static constexpr int kEmbeddedRectifierRedTs9WeightCount = 1871;
 static const float kEmbeddedRectifierRedTs9Weights[kEmbeddedRectifierRedTs9WeightCount] = {
   3.60920358f, 2.53143716f, 4.29133844f, 0.723710597f, 0.930783451f, 1.54007614f,

@@ -6,9 +6,9 @@
 #endif
 
 #include <SD.h>
+#include <cmath>
 
 namespace {
-constexpr double kSampleRate = 44100.0;
 constexpr int kBlockSize = 128;
 #ifndef NAM_ENGINE_DISABLED
 constexpr int kPrewarmSamples = 6332;
@@ -63,6 +63,13 @@ bool NamEngine::loadFromSd(const char *path) {
       if (bytesRead != static_cast<int>(expected)) {
         setError("failed to read SD model weights");
         return false;
+      }
+
+      for (int i = 0; i < kSdWeightCount; ++i) {
+        if (!std::isfinite(sd_weights_[i])) {
+          setError("SD model contains invalid float weights");
+          return false;
+        }
       }
 
       return loadWeights(sd_weights_, kSdWeightCount, path, 255);
@@ -136,7 +143,7 @@ bool NamEngine::loadWeights(const float *weights, int count, const char *name, u
 
   model_ready_ = true;
   current_model_ = index;
-  current_model_name_ = name ? name : "unnamed";
+  strlcpy(current_model_name_, name ? name : "unnamed", sizeof(current_model_name_));
   snprintf(last_error_, sizeof(last_error_), "loaded %s", current_model_name_);
   return true;
 #endif

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #ifndef NAM_ENGINE_DISABLED
 extern "C" {
 #include "nam_model.h"
@@ -38,7 +40,7 @@ private:
   nam_state_t state_;
   bool model_ready_ = false;
   uint8_t current_model_ = 0;
-  const char *current_model_name_ = "none";
+  char current_model_name_[64] = "none";
   float sd_weights_[1871] = {};
 #endif
   char last_error_[96] = "no model loaded";
